@@ -3,22 +3,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Chip, Popover, Tooltip, toast } from "@heroui/react";
 import {
   AudioWaveform,
-  BookOpen,
   Box,
-  Captions,
-  Film,
   Gauge,
   Leaf,
   MemoryStick,
-  MessageSquare,
   Mic,
-  Music2,
   PanelLeftClose,
   PanelLeftOpen,
-  Plug,
   RotateCw,
   Settings as SettingsIcon,
-  Sliders,
   Zap,
 } from "lucide-react";
 
@@ -35,7 +28,6 @@ import {
   useSttProgressStore,
   useTtsProgressStore,
 } from "../lib/api";
-import { useDubbingStore } from "../features/dubbing/dubbingStore";
 import { useT } from "./i18n";
 import { TopNavBar } from "../components/TopNavBar";
 import { type NavTab, useNavStore } from "./nav";
@@ -60,7 +52,6 @@ export function AppShell({ children }: AppShellProps) {
   const sttActive = useSttProgressStore((s) => Boolean(s.active));
   const prodActiveMap = useProductionProgressStore((s) => s.active);
   const prodActive = Object.keys(prodActiveMap).length > 0;
-  const dubQueueRunning = useDubbingStore((s) => s.isQueueRunning);
   const queryClient = useQueryClient();
 
   const [collapsed, setCollapsed] = useState(readInitialCollapsed);
@@ -164,38 +155,11 @@ export function AppShell({ children }: AppShellProps) {
 
   const primaryGroup: Array<{ id: NavTab; label: string; icon: typeof AudioWaveform; badge?: boolean }> = [
     { id: "studio", label: t("navStudio"), icon: AudioWaveform, badge: ttsActive },
-    { id: "stt", label: t("navStt"), icon: Captions, badge: sttActive },
-    {
-      id: "dubbing",
-      label: t("navDubbing"),
-      icon: Film,
-      badge: Boolean(prodActiveMap.srt_dubbing) || dubQueueRunning,
-    },
-    {
-      id: "dialogue",
-      label: t("navDialogue"),
-      icon: MessageSquare,
-      badge: Boolean(prodActiveMap.dialogue_render),
-    },
-    {
-      id: "audiobook",
-      label: t("navAudiobook"),
-      icon: BookOpen,
-      badge: Boolean(prodActiveMap.audiobook_m4b),
-    },
-    {
-      id: "music",
-      label: t("navMusic"),
-      icon: Music2,
-      badge: Object.keys(prodActiveMap).some((k) => k.startsWith("music_")),
-    },
     { id: "voices", label: t("navVoices"), icon: Mic },
-    { id: "timeline", label: t("navTimeline"), icon: Sliders },
   ];
 
   const manageGroup: Array<{ id: NavTab; label: string; icon: typeof Box; badge?: boolean }> = [
     { id: "models", label: t("navModels"), icon: Box, badge: hasModelActivity },
-    { id: "integrations", label: t("navIntegrations"), icon: Plug },
   ];
 
   const renderNavItem = (item: { id: NavTab; label: string; icon: typeof AudioWaveform; badge?: boolean }) => {

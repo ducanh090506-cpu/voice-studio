@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { BatchFiles } from "./BatchFiles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -197,13 +198,16 @@ export function StudioPage() {
   const requiresReferenceVoice =
     Boolean(activeModel?.requires_reference_audio) && presetVoices.length === 0;
 
+  // Only drop a preset voice when the person switches models. A voice list that
+  // is still loading must not silently reset the selection to the default voice.
+  const voiceModelIdRef = useRef(activeModelId);
   useEffect(() => {
-    if (!selectedVoiceId.startsWith("preset:")) return;
-    const rawId = selectedVoiceId.slice("preset:".length);
-    if (modelVoicesQuery.isSuccess && !presetVoices.some((pv) => pv.id === rawId)) {
-      setSelectedVoiceId("");
+    const previous = voiceModelIdRef.current;
+    voiceModelIdRef.current = activeModelId;
+    if (previous && previous !== activeModelId) {
+      setSelectedVoiceId((id) => (id.startsWith("preset:") ? "" : id));
     }
-  }, [activeModelId, modelVoicesQuery.isSuccess, presetVoices, selectedVoiceId]);
+  }, [activeModelId]);
 
   useEffect(() => {
     if (!requiresReferenceVoice || modelVoicesQuery.isFetching || voicesQuery.isFetching) return;
@@ -255,21 +259,7 @@ export function StudioPage() {
     (requiresReferenceVoice ? t("selectClonedVoicePlaceholder") : t("defaultVoiceOption"));
   const historyItems = historyQuery.data?.generations ?? [];
 
-  const generateMutation = useMutation({
-    onMutate: () => {
-      if (activeModel && !activeModel.loaded) {
-        optimisticLoadModelIdRef.current = activeModel.id;
-        useModelLoadStore.getState().setLoading(activeModel.id, {
-          jobId: "pending",
-          modelId: activeModel.id,
-          repoId: activeModel.hf_repo_id,
-          stage: "loading",
-        });
-      } else {
-        optimisticLoadModelIdRef.current = null;
-      }
-    },
-    mutationFn: async () => {
+  const requestSpeech = async (input: string) => {
       const extraParams: Record<string, string | number | boolean> = {};
       if (supportsEmotionPresets && emotion !== "neutral") extraParams.emotion = emotion;
       if (supportsStylePrompt && stylePrompt.trim()) {
@@ -286,7 +276,7 @@ export function StudioPage() {
           body: JSON.stringify({
             model_id: activeModelId,
             voice_id: selectedVoiceId || null,
-            text,
+            text: input,
             speed,
             language: speechLang === "auto" ? null : speechLang,
             extra_params: extraParams,
@@ -294,7 +284,23 @@ export function StudioPage() {
         },
       );
       return res;
+    };
+
+  const generateMutation = useMutation({
+    onMutate: () => {
+      if (activeModel && !activeModel.loaded) {
+        optimisticLoadModelIdRef.current = activeModel.id;
+        useModelLoadStore.getState().setLoading(activeModel.id, {
+          jobId: "pending",
+          modelId: activeModel.id,
+          repoId: activeModel.hf_repo_id,
+          stage: "loading",
+        });
+      } else {
+        optimisticLoadModelIdRef.current = null;
+      }
     },
+    mutationFn: () => requestSpeech(text),
     onSuccess: (res) => {
       setPreview({
         src: `${baseUrl}${res.audio_url}`,
@@ -575,6 +581,11 @@ export function StudioPage() {
               </div>
             </div>
           </div>
+
+          <BatchFiles
+            disabled={!activeModelId || (requiresReferenceVoice && !activeVoice) || generateMutation.isPending}
+            generate={async (input) => `${baseUrl}${(await requestSpeech(input)).audio_url}`}
+          />
         </div>
 
         {/* Docked Playback Strip */}
